@@ -6,7 +6,13 @@ import yfinance as yf
 # Başlangıç listesi; kenar çubuğundan değiştirilebilir.
 HISSELER = """AKBNK ALARK ARCLK ASELS ASTOR BIMAS BRSAN CCOLA DOAS DOHOL EKGYO ENJSA ENKAI
 EREGL FROTO GARAN GUBRF HALKB HEKTS ISCTR KCHOL KONTR KRDMD MAVI MGROS ODAS OYAKC PETKM
-PGSUS SAHOL SASA SISE TAVHL TCELL THYAO TOASO TTKOM TUPRS ULKER VAKBN YKBNK"""
+PGSUS SAHOL SASA SISE TAVHL TCELL THYAO TOASO TTKOM TUPRS ULKER VAKBN YKBNK
+BTC-USD ETH-USD BNB-USD SOL-USD XRP-USD ADA-USD DOGE-USD AVAX-USD"""
+
+def tam(k):
+    """Kriptoda tire var (BTC-USD); BIST kodlarına .IS eklenir."""
+    return k if "-" in k else f"{k}.IS"
+
 
 st.set_page_config(page_title="BIST Tarama", layout="wide")
 
@@ -77,14 +83,14 @@ def sinyaller(d):
 
 st.title("BIST Tarama ve Analiz")
 with st.sidebar:
-    metin = st.text_area("Hisse kodları", HISSELER, height=250)
+    metin = st.text_area("Hisse ve kripto kodları", HISSELER, height=250)
     esik = st.slider("Al tablosu için en az puan", 1, 10, 4)
     rsi_ust = st.slider("En yüksek RSI (aşırı alım filtresi)", 50, 100, 70)
     if st.button("Verileri yenile"):
         st.cache_data.clear()
 
 kodlar = sorted({k.upper().removesuffix(".IS") for k in metin.replace(",", " ").split()})
-veri = indir(tuple(f"{k}.IS" for k in kodlar) + ("XU100.IS",))
+veri = indir(tuple(tam(k) for k in kodlar) + ("XU100.IS",))
 
 
 def al(sembol):
@@ -109,16 +115,16 @@ else:
 
 satirlar, eksik = [], []
 for k in kodlar:
-    d = al(f"{k}.IS")
+    d = al(tam(k))
     if len(d) < 210:
         eksik.append(k)
         continue
     s, bulunan = d.iloc[-1], sinyaller(d)
     satirlar.append({
-        "Hisse": k, "Tarih": d.index[-1].date(), "Fiyat": round(s.Close, 2),
+        "Hisse": k, "Tarih": d.index[-1].date(), "Fiyat": float(f"{s.Close:.6g}"),
         "Günlük %": round((s.Close / d.Close.iloc[-2] - 1) * 100, 2),
         "RSI": round(s.RSI, 1), "Puan": sum(bulunan.values()),
-        "Zarar kes (10g dip)": round(d.Low.tail(10).min(), 2),
+        "Zarar kes (10g dip)": float(f"{d.Low.tail(10).min():.6g}"),
         "Sinyaller": ", ".join(bulunan),
     })
 
@@ -136,7 +142,7 @@ st.download_button("CSV indir (Excel)", al_tablosu.to_csv(index=False, sep=";", 
 
 st.subheader("Hisse grafiği")
 secim = st.selectbox("Hisse", tablo.Hisse)
-st.line_chart(al(f"{secim}.IS")[["Close", "SMA20", "SMA50", "SMA200"]].tail(250))
+st.line_chart(al(tam(secim))[["Close", "SMA20", "SMA50", "SMA200"]].tail(250))
 
 with st.expander("Tüm hisseler"):
     st.dataframe(tablo, hide_index=True, width="stretch")
